@@ -1,5 +1,6 @@
 import { ApiError, UnauthorizedError } from "@/services/api/api-error";
 import { authService, clearSession } from "@/services/auth/auth.service";
+import { syncServerClock } from "@/utils/server-clock";
 
 const baseUrl = import.meta.env.VITE_API_BASE_URL;
 
@@ -25,6 +26,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     ...init,
     headers,
   });
+
+  const serverDateHeader = response.headers.get("date");
+  if (serverDateHeader) {
+    syncServerClock(serverDateHeader);
+  }
 
   if (response.status === 401) {
     clearSession();

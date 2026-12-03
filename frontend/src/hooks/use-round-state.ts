@@ -11,6 +11,7 @@ import type {
   RoundState,
 } from "@/types/game.types";
 import { ROUND_CRASHED_DURATION_MS } from "@/types/game.types";
+import { getServerNowMs, syncServerClock } from "@/utils/server-clock";
 
 function crashedPhaseEndsAt(crashedAt: string): Date {
   return new Date(new Date(crashedAt).getTime() + ROUND_CRASHED_DURATION_MS);
@@ -73,7 +74,7 @@ export function useRoundState() {
     }
 
     const updateRemaining = () => {
-      const diffMs = roundState.phaseEndsAt!.getTime() - Date.now();
+      const diffMs = roundState.phaseEndsAt!.getTime() - getServerNowMs();
       const seconds = Math.max(0, Math.ceil(diffMs / 1000));
       setRemainingSeconds(Number.isFinite(seconds) ? seconds : null);
     };
@@ -101,6 +102,7 @@ export function useRoundState() {
 
       if (event === WebSocketEvents.RoundRunning) {
         const data = payload as RoundRunningWebSocketPayload;
+        syncServerClock(data.serverTime);
         setRoundState((current) => ({
           roundId: data.roundId,
           status: "RUNNING",
@@ -114,6 +116,7 @@ export function useRoundState() {
 
       if (event === WebSocketEvents.RoundCrashed) {
         const data = payload as RoundCrashedWebSocketPayload;
+        syncServerClock(data.crashedAt);
         setJustCrashed(true);
         setRoundState({
           roundId: data.roundId,
@@ -128,6 +131,7 @@ export function useRoundState() {
 
       if (event === WebSocketEvents.RoundFinished) {
         const data = payload as RoundFinishedWebSocketPayload;
+        syncServerClock(data.finishedAt);
         setRoundState({
           roundId: data.roundId,
           status: "FINISHED",

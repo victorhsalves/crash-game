@@ -12,6 +12,7 @@ import {
   calculateMultiplier,
   DEFAULT_GROWTH_FACTOR,
 } from "@/utils/crash-curve";
+import { getServerOffsetMs, syncServerClock } from "@/utils/server-clock";
 
 const INITIAL_MULTIPLIER = 1;
 const MAX_CURVE_POINTS = 600;
@@ -142,9 +143,10 @@ export function useCrashMultiplier() {
     (startedAt: string, growthFactor: number, serverTime?: string, backfill = false) => {
       startedAtRef.current = startedAt;
       growthFactorRef.current = growthFactor;
-      serverOffsetMsRef.current = serverTime
-        ? new Date(serverTime).getTime() - Date.now()
-        : 0;
+      if (serverTime) {
+        syncServerClock(serverTime);
+      }
+      serverOffsetMsRef.current = getServerOffsetMs();
 
       if (backfill) {
         const elapsed = calculateElapsedSeconds(
@@ -184,7 +186,7 @@ export function useCrashMultiplier() {
         const crashPoint = Number(round.crashPoint);
         const elapsed =
           round.startedAt !== null
-            ? calculateElapsedSeconds(round.startedAt, Date.now(), 0)
+            ? calculateElapsedSeconds(round.startedAt, Date.now(), getServerOffsetMs())
             : 0;
 
         stopAnimation();
