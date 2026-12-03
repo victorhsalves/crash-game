@@ -62,8 +62,10 @@ $COMPOSE up -d keycloak
 $COMPOSE --profile migrate run --rm migrate-games
 $COMPOSE --profile migrate run --rm migrate-wallets
 
-# 4. Swap application containers.
-$COMPOSE up -d --no-deps games wallets kong
+# 4. Swap application containers. Kong is recreated afterwards so it resolves
+# the new upstream IPs (it caches them and would answer 502 otherwise).
+$COMPOSE up -d --no-deps games wallets
+$COMPOSE up -d --no-deps --force-recreate kong
 
 # 5. Health gate (90s) through Kong.
 ok=0
@@ -84,7 +86,8 @@ if [ "$ok" -ne 1 ]; then
   if [ -f .deploy-sha ]; then
     PREV="$(cat .deploy-sha)"
     echo "rolling back to $PREV" >&2
-    IMAGE_TAG="$PREV" $COMPOSE up -d --no-deps games wallets kong
+    IMAGE_TAG="$PREV" $COMPOSE up -d --no-deps games wallets
+    IMAGE_TAG="$PREV" $COMPOSE up -d --no-deps --force-recreate kong
   fi
   exit 1
 fi
