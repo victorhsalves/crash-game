@@ -1,0 +1,50 @@
+name: ci
+
+on:
+  workflow_call:
+  pull_request:
+  push:
+    branches-ignore:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.x"
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Unit tests - provably-fair
+        working-directory: packages/provably-fair
+        run: bun test tests
+
+      - name: Unit tests - games
+        working-directory: services/games
+        run: bun test tests/unit
+
+      - name: Unit tests - wallets
+        working-directory: services/wallets
+        run: bun test tests/unit
+
+      - name: Unit tests - frontend
+        working-directory: frontend
+        run: bun test
+
+      - name: Frontend typecheck and build
+        working-directory: frontend
+        run: bun run build
+
+      # Report only: known advisories in transitive dependencies are tracked
+      # separately; an in-range `bun audit fix` is a follow-up, not a deploy blocker.
+      - name: Audit (production dependencies, report only)
+        continue-on-error: true
+        run: bun audit --prod --audit-level=high

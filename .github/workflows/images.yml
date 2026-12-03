@@ -1,0 +1,94 @@
+name: images
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  packages: write
+  actions: read
+
+env:
+  PUBLIC_URL: https://crash.nextstage.tech
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: ci
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        service: [games, wallets]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute image names
+        id: meta
+        run: |
+          owner="$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          short="$(echo "${{ github.sha }}" | cut -c1-7)"
+          echo "image=ghcr.io/${owner}/crash-game-${{ matrix.service }}" >> "$GITHUB_OUTPUT"
+          echo "tag=sha-${short}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/${{ matrix.service }}/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
+            ${{ steps.meta.outputs.image }}:latest
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,scope=${{ matrix.service }},mode=max
+
+  web:
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.x"
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Build frontend
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: ${{ env.PUBLIC_URL }}
+          VITE_WS_URL: ${{ env.PUBLIC_URL }}
+          VITE_OIDC_AUTHORITY: ${{ env.PUBLIC_URL }}/kc/realms/crash-game
+          VITE_OIDC_CLIENT_ID: crash-game-client
+          VITE_OIDC_REDIRECT_URI: ${{ env.PUBLIC_URL }}/auth/callback
+          VITE_OIDC_POST_LOGOUT_REDIRECT_URI: ${{ env.PUBLIC_URL }}/
+          VITE_OIDC_SCOPES: openid profile email
+        run: bun run build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist-${{ github.sha }}
+          path: frontend/dist
+          if-no-files-found: error
+          retention-days: 14
+
+  deploy:
+    needs: [build, web]
+    uses: ./.github/workflows/deploy.yml
+    with:
+      sha: ${{ github.sha }}
+    secrets: inherit

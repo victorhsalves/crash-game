@@ -1,0 +1,178 @@
+name: crash-game
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:18.3-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+      POSTGRES_EXTRA_DATABASES: games,wallets,keycloak
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *default-logging
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4.2.4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    logging: *default-logging
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.5.5
+    command: ["start", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_ADMIN_USER}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: ${POSTGRES_USER}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_RELATIVE_PATH: /kc
+      KC_PROXY_HEADERS: xforwarded
+      KC_HOSTNAME: ${PUBLIC_URL}/kc
+      KC_HEALTH_ENABLED: "true"
+      JAVA_OPTS_KC_HEAP: "-Xms256m -Xmx640m"
+    ports:
+      - "127.0.0.1:${KC_PORT}:8080"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *default-logging
+    restart: unless-stopped
+
+  kong:
+    image: kong:3.9.1
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /kong/kong.yml
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+    ports:
+      - "127.0.0.1:${KONG_PORT}:8000"
+    volumes:
+      - ./kong:/kong:ro
+    healthcheck:
+      test: ["CMD", "kong", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      games:
+        condition: service_started
+      wallets:
+        condition: service_started
+    logging: *default-logging
+    restart: unless-stopped
+
+  migrate-games:
+    image: ${GHCR_PREFIX}-games:${IMAGE_TAG:?IMAGE_TAG is required}
+    profiles: ["migrate"]
+    command: ["bun", "run", "migration:run"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/games
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  migrate-wallets:
+    image: ${GHCR_PREFIX}-wallets:${IMAGE_TAG:?IMAGE_TAG is required}
+    profiles: ["migrate"]
+    command: ["bun", "run", "migration:run"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/wallets
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  games:
+    image: ${GHCR_PREFIX}-games:${IMAGE_TAG:?IMAGE_TAG is required}
+    command: ["bun", "run", "start"]
+    environment:
+      PORT: "4001"
+      ROUND_BETTING_DURATION_SECONDS: "10"
+      ROUND_CRASHED_DURATION_SECONDS: "10"
+      CURVE_GROWTH_FACTOR: "0.23"
+      CLIENT_SEED: crash-challenge-v1
+      HASH_CHAIN_LENGTH: "10000"
+      MAX_CRASH_POINT: "1000"
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/games
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
+      RABBITMQ_EXCHANGE: crash.events
+      KEYCLOAK_ISSUER: ${PUBLIC_URL}/kc/realms/crash-game
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/kc/realms/crash-game/protocol/openid-connect/certs
+      KEYCLOAK_AUDIENCE: crash-game-client
+    ports:
+      - "127.0.0.1:${GAMES_PORT}:4001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4001/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    logging: *default-logging
+    restart: unless-stopped
+
+  wallets:
+    image: ${GHCR_PREFIX}-wallets:${IMAGE_TAG:?IMAGE_TAG is required}
+    command: ["bun", "run", "start"]
+    environment:
+      PORT: "4002"
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/wallets
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
+      RABBITMQ_EXCHANGE: crash.events
+      KEYCLOAK_ISSUER: ${PUBLIC_URL}/kc/realms/crash-game
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/kc/realms/crash-game/protocol/openid-connect/certs
+      KEYCLOAK_AUDIENCE: crash-game-client
+      INITIAL_WALLET_BALANCE_CENTS: "2000"
+      ENABLE_INTERNAL_TEST_ROUTES: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4002/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    logging: *default-logging
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  rabbitmq_data:

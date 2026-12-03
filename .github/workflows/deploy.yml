@@ -1,0 +1,104 @@
+name: deploy
+
+on:
+  workflow_call:
+    inputs:
+      sha:
+        required: true
+        type: string
+      run_id:
+        required: false
+        type: string
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit SHA to publish
+        required: true
+        type: string
+      run_id:
+        description: images.yml run that produced web-dist-<sha>
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+  actions: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      PUBLIC_URL: https://crash.nextstage.tech
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist-${{ inputs.sha }}
+          path: dist
+          run-id: ${{ inputs.run_id || github.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Configure SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Copy artifacts to the VPS
+        run: |
+          set -eu
+          tar -czf web-dist.tgz -C dist .
+          SSH="ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
+          TARGET="root@${{ secrets.DEPLOY_HOST }}"
+          DEST="${{ secrets.DEPLOY_PATH }}"
+          $SSH "$TARGET" "mkdir -p '$DEST/kong' '$DEST/keycloak' '$DEST/postgres' /var/www/crash-game/releases"
+          scp -i ~/.ssh/id_ed25519 -o UserKnownHostsFile=$HOME/.ssh/known_hosts \
+            docker-compose.prod.yml "$TARGET:$DEST/docker-compose.prod.yml"
+          scp -i ~/.ssh/id_ed25519 -o UserKnownHostsFile=$HOME/.ssh/known_hosts \
+            deploy/nginx/crash-game.conf "$TARGET:$DEST/crash-game.conf"
+          scp -i ~/.ssh/id_ed25519 -o UserKnownHostsFile=$HOME/.ssh/known_hosts \
+            deploy/kong/kong.prod.yml "$TARGET:$DEST/kong/kong.yml"
+          scp -i ~/.ssh/id_ed25519 -o UserKnownHostsFile=$HOME/.ssh/known_hosts \
+            deploy/keycloak/realm-crash-game.json "$TARGET:$DEST/keycloak/realm-crash-game.json"
+          scp -i ~/.ssh/id_ed25519 -o UserKnownHostsFile=$HOME/.ssh/known_hosts \
+            docker/postgres/init-databases.sh "$TARGET:$DEST/postgres/init-databases.sh"
+          scp -i ~/.ssh/id_ed25519 -o UserKnownHostsFile=$HOME/.ssh/known_hosts \
+            deploy/scripts/deploy-remote.sh "$TARGET:$DEST/deploy-remote.sh"
+          scp -i ~/.ssh/id_ed25519 -o UserKnownHostsFile=$HOME/.ssh/known_hosts \
+            web-dist.tgz "$TARGET:$DEST/web-dist.tgz"
+          $SSH "$TARGET" "chmod 755 '$DEST/postgres/init-databases.sh'"
+
+      - name: Deploy
+        run: |
+          set -eu
+          SHORT="$(echo "${{ inputs.sha }}" | cut -c1-7)"
+          TAG="sha-${SHORT}"
+          OWNER="$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          printf '%s' "${{ github.token }}" | ssh -i ~/.ssh/id_ed25519 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts \
+            "root@${{ secrets.DEPLOY_HOST }}" \
+            "cd '${{ secrets.DEPLOY_PATH }}' && sh ./deploy-remote.sh '$TAG' '${{ inputs.sha }}' '${{ github.actor }}'"
+
+      - name: Smoke test
+        run: |
+          set -eu
+          code="$(curl -s -o /dev/null -w '%{http_code}' "$PUBLIC_URL/")"
+          [ "$code" = "200" ] || { echo "frontend returned $code" >&2; exit 1; }
+          curl -fsS "$PUBLIC_URL/games/health"
+          curl -fsS "$PUBLIC_URL/wallets/health"
+          curl -fsS -o /dev/null "$PUBLIC_URL/kc/realms/crash-game/.well-known/openid-configuration"
+
+      - name: Cleanup
+        if: always()
+        run: rm -f ~/.ssh/id_ed25519
