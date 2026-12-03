@@ -7,6 +7,7 @@ import { CrashRoundUseCase } from "../../application/use-cases/crash-round/crash
 import { FinishRoundUseCase } from "../../application/use-cases/finish-round/finish-round.use-case";
 import { RecoverRoundLifecycleUseCase } from "../../application/use-cases/recover-round-lifecycle/recover-round-lifecycle.use-case";
 import type { ScheduledTimer } from "../../application/use-cases/recover-round-lifecycle/recover-round-lifecycle.input";
+import { RoomManager } from "../../application/services/room-manager";
 import { StartRoundUseCase } from "../../application/use-cases/start-round/start-round.use-case";
 
 @Injectable()
@@ -20,10 +21,17 @@ export class RoundLifecycleScheduler implements OnApplicationBootstrap {
     private readonly startRoundUseCase: StartRoundUseCase,
     private readonly crashRoundUseCase: CrashRoundUseCase,
     private readonly finishRoundUseCase: FinishRoundUseCase,
-  ) {}
+    private readonly roomManager: RoomManager,
+  ) {
+    this.roomManager.onResume(() => this.recoverAndSchedule("Resuming idle room"));
+  }
 
   public async onApplicationBootstrap(): Promise<void> {
-    this.logger.log("Recovering round lifecycle state");
+    await this.recoverAndSchedule("Recovering round lifecycle state");
+  }
+
+  private async recoverAndSchedule(reason: string): Promise<void> {
+    this.logger.log(reason);
 
     const recovery = await this.recoverRoundLifecycleUseCase.execute({
       bettingDurationMs: ROUND_BETTING_DURATION_MS,

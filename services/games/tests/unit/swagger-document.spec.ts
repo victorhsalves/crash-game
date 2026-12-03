@@ -6,6 +6,7 @@ import { GetBetByIdUseCase } from "../../src/application/use-cases/get-bet-by-id
 import { GetCurrentRoundUseCase } from "../../src/application/use-cases/get-current-round/get-current-round.use-case";
 import { GetPlayerBetHistoryUseCase } from "../../src/application/use-cases/get-player-bet-history/get-player-bet-history.use-case";
 import { GetRoundHistoryUseCase } from "../../src/application/use-cases/get-round-history/get-round-history.use-case";
+import { GetRoomStatusUseCase } from "../../src/application/use-cases/get-room-status/get-room-status.use-case";
 import { PlaceBetUseCase } from "../../src/application/use-cases/place-bet/place-bet.use-case";
 import { VerifyRoundUseCase } from "../../src/application/use-cases/verify-round/verify-round.use-case";
 import { CashoutBetUseCase } from "../../src/application/use-cases/cashout-bet/cashout-bet.use-case";
@@ -25,6 +26,7 @@ const noop = { execute: async () => ({}) };
     { provide: GetPlayerBetHistoryUseCase, useValue: noop },
     { provide: VerifyRoundUseCase, useValue: noop },
     { provide: GetRoundHistoryUseCase, useValue: noop },
+    { provide: GetRoomStatusUseCase, useValue: noop },
   ],
 })
 class SwaggerTestModule {}
@@ -39,6 +41,7 @@ describe("Games OpenAPI document", () => {
     const document = SwaggerModule.createDocument(app, config);
 
     expect(document.paths["/health"]?.get).toBeDefined();
+    expect(document.paths["/room"]?.get).toBeDefined();
     expect(document.paths["/rounds/current"]?.get).toBeDefined();
     expect(document.paths["/rounds/history"]?.get).toBeDefined();
     expect(document.paths["/rounds/{roundId}/verify"]?.get).toBeDefined();

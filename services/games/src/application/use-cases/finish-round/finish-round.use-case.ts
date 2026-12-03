@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { GameRoundRepository } from "../../../domain/repositories/game-round.repository";
 import { RoundWebSocketNotifier } from "../../../infrastructure/websocket/round-websocket.notifier";
 import { GAME_ROUND_REPOSITORY } from "../../common/tokens";
+import { RoomManager } from "../../services/room-manager";
 import { GameRoundNotFoundError } from "../../errors/game-round-not-found.error";
 import { OpenRoundBettingUseCase } from "../open-round-betting/open-round-betting.use-case";
 import type { FinishRoundInput, FinishRoundResult } from "./finish-round.input";
@@ -15,6 +16,7 @@ export class FinishRoundUseCase {
     private readonly gameRoundRepository: GameRoundRepository,
     private readonly openRoundBettingUseCase: OpenRoundBettingUseCase,
     private readonly roundWebSocketNotifier: RoundWebSocketNotifier,
+    private readonly roomManager: RoomManager,
   ) {}
 
   public async execute(input: FinishRoundInput): Promise<FinishRoundResult> {
@@ -27,6 +29,10 @@ export class FinishRoundUseCase {
     round.finish();
     await this.gameRoundRepository.save(round);
     await this.roundWebSocketNotifier.notifyFinished(round);
+
+    if (this.roomManager.evaluateRoundFinished()) {
+      return { finishedRoundId: round.id, roomIdle: true };
+    }
 
     const nextRound = await this.gameRoundRepository.findNextWaiting();
 

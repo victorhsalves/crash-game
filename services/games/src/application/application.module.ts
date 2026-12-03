@@ -4,6 +4,10 @@ import { PersistenceModule } from "../infrastructure/persistence/persistence.mod
 import { MessagingInfrastructureModule } from "../infrastructure/messaging/messaging.module";
 import { TimeModule } from "../infrastructure/time/time.module";
 import { WebSocketInfrastructureModule } from "../infrastructure/websocket/websocket.module";
+import { ROOM_IDLE_AFTER_EMPTY_ROUNDS } from "./common/round-lifecycle.constants";
+import { ROOM_IDLE_AFTER_EMPTY_ROUNDS_THRESHOLD } from "./common/tokens";
+import { RoomManager } from "./services/room-manager";
+import { GetRoomStatusUseCase } from "./use-cases/get-room-status/get-room-status.use-case";
 import { CashoutBetUseCase } from "./use-cases/cashout-bet/cashout-bet.use-case";
 import { CrashRoundUseCase } from "./use-cases/crash-round/crash-round.use-case";
 import { CreateGameRoundUseCase } from "./use-cases/create-game-round/create-game-round.use-case";
@@ -32,6 +36,9 @@ import { VerifyRoundUseCase } from "./use-cases/verify-round/verify-round.use-ca
     forwardRef(() => MessagingInfrastructureModule),
   ],
   providers: [
+    { provide: ROOM_IDLE_AFTER_EMPTY_ROUNDS_THRESHOLD, useValue: ROOM_IDLE_AFTER_EMPTY_ROUNDS },
+    RoomManager,
+    GetRoomStatusUseCase,
     GetCurrentRoundUseCase,
     GetRoundHistoryUseCase,
     VerifyRoundUseCase,
@@ -52,6 +59,8 @@ import { VerifyRoundUseCase } from "./use-cases/verify-round/verify-round.use-ca
     RecoverRoundLifecycleUseCase,
   ],
   exports: [
+    RoomManager,
+    GetRoomStatusUseCase,
     GetCurrentRoundUseCase,
     GetRoundHistoryUseCase,
     VerifyRoundUseCase,

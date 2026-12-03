@@ -124,6 +124,7 @@ services:
       CLIENT_SEED: crash-challenge-v1
       HASH_CHAIN_LENGTH: "10000"
       MAX_CRASH_POINT: "1000"
+      ROOM_IDLE_AFTER_EMPTY_ROUNDS: "5"
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/games
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
       RABBITMQ_EXCHANGE: crash.events

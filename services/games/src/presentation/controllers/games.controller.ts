@@ -24,6 +24,7 @@ import { CurrentUser, JwtAuthGuard } from "@crash/auth";
 import { GetBetByIdUseCase } from "../../application/use-cases/get-bet-by-id/get-bet-by-id.use-case";
 import { GetPlayerBetHistoryUseCase } from "../../application/use-cases/get-player-bet-history/get-player-bet-history.use-case";
 import { GetRoundHistoryUseCase } from "../../application/use-cases/get-round-history/get-round-history.use-case";
+import { GetRoomStatusUseCase } from "../../application/use-cases/get-room-status/get-room-status.use-case";
 import { PlaceBetUseCase } from "../../application/use-cases/place-bet/place-bet.use-case";
 import { VerifyRoundUseCase } from "../../application/use-cases/verify-round/verify-round.use-case";
 import { CashoutBetUseCase } from "../../application/use-cases/cashout-bet/cashout-bet.use-case";
@@ -37,6 +38,7 @@ import { HealthCheckResponseDto } from "../dtos/health-check-response.dto";
 import { PlaceBetDto } from "../dtos/place-bet.dto";
 import { PlaceBetResponseDto } from "../dtos/place-bet-response.dto";
 import { PlayerBetHistoryResponseDto } from "../dtos/player-bet-history-response.dto";
+import { RoomStatusResponseDto } from "../dtos/room-status-response.dto";
 import { RoundHistoryResponseDto } from "../dtos/round-history-response.dto";
 import { VerifyRoundResponseDto } from "../dtos/verify-round-response.dto";
 
@@ -52,6 +54,7 @@ export class GamesController {
     private readonly getPlayerBetHistoryUseCase: GetPlayerBetHistoryUseCase,
     private readonly verifyRoundUseCase: VerifyRoundUseCase,
     private readonly getRoundHistoryUseCase: GetRoundHistoryUseCase,
+    private readonly getRoomStatusUseCase: GetRoomStatusUseCase,
   ) {}
 
   @Get("health")
@@ -60,6 +63,14 @@ export class GamesController {
   @ApiOkResponse({ type: HealthCheckResponseDto })
   check(): HealthCheckResponseDto {
     return { status: "ok", service: "games" };
+  }
+
+  @Get("room")
+  @ApiTags("rounds")
+  @ApiOperation({ summary: "Estado da sala (ACTIVE ou IDLE)" })
+  @ApiOkResponse({ type: RoomStatusResponseDto })
+  getRoomStatus(): RoomStatusResponseDto {
+    return RoomStatusResponseDto.fromSnapshot(this.getRoomStatusUseCase.execute());
   }
 
   @Get("rounds/current")

@@ -8,6 +8,7 @@ import {
 } from "@nestjs/common";
 import { WebSocketGateway, WebSocketServer as WsServerDecorator } from "@nestjs/websockets";
 import type { Server } from "socket.io";
+import { RoomManager } from "../../application/services/room-manager";
 import type { AuthenticatedSocket } from "./authenticated-socket";
 
 @WebSocketGateway({ cors: { origin: true } })
@@ -22,6 +23,7 @@ export class GamesWebSocketGateway
   public constructor(
     private readonly webSocketServer: WebSocketServer,
     private readonly socketJwtAuthService: SocketJwtAuthService,
+    private readonly roomManager: RoomManager,
   ) {}
 
   public afterInit(server: Server): void {
@@ -37,12 +39,24 @@ export class GamesWebSocketGateway
       return;
     }
 
+    if (client.disconnected) {
+      return;
+    }
+
     client.data.user = user;
+    this.roomManager.registerConnection();
     this.logger.log(`client connected: ${user.id}`);
+
+    await this.roomManager.resumeIfIdle();
   }
 
   public handleDisconnect(client: AuthenticatedSocket): void {
-    const userId = client.data?.user?.id ?? "unknown";
-    this.logger.log(`client disconnected: ${userId}`);
+    const user = client.data?.user;
+
+    if (user !== undefined) {
+      this.roomManager.registerDisconnection();
+    }
+
+    this.logger.log(`client disconnected: ${user?.id ?? "unknown"}`);
   }
 }
