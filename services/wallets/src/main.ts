@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import { sessionRefreshMiddleware } from "@crash/auth";
 import { httpMetrics, MetricsService } from "@crash/telemetry";
 import { Logger } from "nestjs-pino";
 import { AppModule } from "./app.module";
@@ -14,6 +15,7 @@ async function bootstrap(): Promise<void> {
   app.useLogger(logger);
   app.enableShutdownHooks();
   app.use(httpMetrics(app.get(MetricsService)));
+  app.use(sessionRefreshMiddleware());
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   app.useGlobalFilters(new ApplicationExceptionFilter(), new DomainExceptionFilter());
   setupSwagger(app);

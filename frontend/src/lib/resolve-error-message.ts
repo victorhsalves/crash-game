@@ -69,7 +69,7 @@ export function resolveErrorMessage(error: unknown): string {
       }
 
       if (body.statusCode === 422 && message?.includes("1.00")) {
-        return "Valor deve ser entre R$ 1,00 e R$ 1.000,00.";
+        return "Valor deve ser entre 1,00 Ficha e 1.000,00 Fichas.";
       }
 
       if (message !== null && message.length > 0) {

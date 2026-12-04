@@ -7,6 +7,7 @@ import { MessagingInfrastructureModule } from "./infrastructure/messaging/messag
 import { PersistenceModule } from "./infrastructure/persistence/persistence.module";
 import { RoomTelemetryModule } from "./infrastructure/telemetry/room-telemetry.module";
 import { WebSocketInfrastructureModule } from "./infrastructure/websocket/websocket.module";
+import { IdentityModule } from "./modules/identity/identity.module";
 import { GamesController } from "./presentation/controllers/games.controller";
 
 @Module({
@@ -19,6 +20,7 @@ import { GamesController } from "./presentation/controllers/games.controller";
     WebSocketInfrastructureModule,
     LifecycleModule,
     RoomTelemetryModule,
+    IdentityModule,
   ],
   controllers: [GamesController],
 })

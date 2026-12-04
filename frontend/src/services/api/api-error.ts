@@ -16,6 +16,7 @@ export class UnauthorizedError extends ApiError {
 }
 
 export interface ApiErrorPayload {
+  code?: string;
   error?: string;
   message?: string;
   statusCode?: number;
@@ -23,11 +24,22 @@ export interface ApiErrorPayload {
 
 export function parseApiError(error: unknown): ApiErrorPayload {
   if (!(error instanceof ApiError)) {
-    return { message: error instanceof Error ? error.message : "Unknown error" };
+    return { message: error instanceof Error ? error.message : "Erro inesperado." };
   }
 
   try {
-    return JSON.parse(error.message) as ApiErrorPayload;
+    const raw = JSON.parse(error.message) as {
+      code?: string;
+      error?: string;
+      message?: string | string[];
+      statusCode?: number;
+    };
+    return {
+      code: raw.code,
+      error: raw.error,
+      statusCode: raw.statusCode,
+      message: Array.isArray(raw.message) ? raw.message.join(" ") : raw.message,
+    };
   } catch {
     return { statusCode: error.status, message: error.message };
   }

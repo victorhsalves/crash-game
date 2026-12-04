@@ -2,12 +2,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AuthProvider } from "@/components/providers/auth-provider";
-import { ToastContainer } from "@/components/ui/toast-container";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
-import { setUnauthorizedHandler } from "@/services/api/api.client";
-import { setSessionExpiredHandler } from "@/services/auth/auth.service";
-import { emptyHomeSearch } from "@/router/search";
+import { ToastContainer } from "@/components/ui/toast-container";
 import { router } from "@/router";
+import { setUnauthorizedHandler } from "@/services/api/api.client";
 import { useAuthStore } from "@/stores/auth.store";
 
 function RouterWithHandlers() {
@@ -26,11 +24,10 @@ function RouterWithHandlers() {
   useEffect(() => {
     const handleSessionExpired = () => {
       queryClient.clear();
-      void router.navigate({ to: "/", search: { ...emptyHomeSearch, session_expired: "1" } });
+      void router.navigate({ to: "/login", search: { session_expired: "1" } });
     };
 
     setUnauthorizedHandler(handleSessionExpired);
-    setSessionExpiredHandler(handleSessionExpired);
   }, [queryClient]);
 
   return (

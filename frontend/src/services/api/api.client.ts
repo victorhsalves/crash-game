@@ -1,5 +1,5 @@
 import { ApiError, UnauthorizedError } from "@/services/api/api-error";
-import { authService, clearSession } from "@/services/auth/auth.service";
+import { clearSession } from "@/services/auth/auth.service";
 import { syncServerClock } from "@/utils/server-clock";
 
 const baseUrl = import.meta.env.VITE_API_BASE_URL;
@@ -10,20 +10,21 @@ export function setUnauthorizedHandler(handler: () => void): void {
   unauthorizedHandler = handler;
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = await authService.getAccessToken();
-  const headers = new Headers(init.headers);
+interface RequestOptions extends RequestInit {
+  skipUnauthorizedHandler?: boolean;
+}
 
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
+async function request<T>(path: string, init: RequestOptions = {}): Promise<T> {
+  const { skipUnauthorizedHandler = false, ...fetchInit } = init;
+  const headers = new Headers(fetchInit.headers);
 
-  if (init.body && !headers.has("Content-Type")) {
+  if (fetchInit.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 
   const response = await fetch(`${baseUrl}${path}`, {
-    ...init,
+    ...fetchInit,
+    credentials: "include",
     headers,
   });
 
@@ -33,9 +34,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 
   if (response.status === 401) {
-    clearSession();
-    unauthorizedHandler?.();
-    throw new UnauthorizedError();
+    const bodyText = await response.text().catch(() => "");
+    if (!skipUnauthorizedHandler) {
+      clearSession();
+      unauthorizedHandler?.();
+      throw new UnauthorizedError(bodyText || "Unauthorized");
+    }
+    throw new ApiError(bodyText || response.statusText, 401);
   }
 
   if (!response.ok) {
@@ -51,12 +56,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const apiClient = {
-  get<T>(path: string): Promise<T> {
-    return request<T>(path);
+  get<T>(path: string, options?: RequestOptions): Promise<T> {
+    return request<T>(path, options);
   },
 
-  post<T>(path: string, body?: unknown): Promise<T> {
+  post<T>(path: string, body?: unknown, options?: RequestOptions): Promise<T> {
     return request<T>(path, {
+      ...options,
       method: "POST",
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });

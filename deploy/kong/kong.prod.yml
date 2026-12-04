@@ -33,6 +33,10 @@ services:
         paths:
           - /auth
         strip_path: false
+      - name: identity-routes
+        paths:
+          - /identity
+        strip_path: false
 
   - name: wallets-service
     url: http://wallets:4002

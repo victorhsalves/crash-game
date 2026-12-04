@@ -6,6 +6,7 @@ import { useCurrentUser } from "@/hooks/use-current-user";
 import { useLogout } from "@/hooks/use-logout";
 import { useWallet } from "@/hooks/use-wallet";
 import type { GameRoundStatus } from "@/types/game.types";
+import { formatCurrencyFromCents } from "@/utils/format-currency";
 
 function DataRow({ label, value }: { label: string; value: string }) {
   return (
@@ -125,10 +126,10 @@ export function DashboardPage() {
         <DataRow label="Email" value={user.email ?? "-"} />
       </Card>
 
-      <Card title="Carteira">
+      <Card title="Carteira (Fichas ficticias)">
         <DataRow label="Wallet ID" value={wallet.id} />
-        <DataRow label="Balance" value={wallet.balance} />
-        <DataRow label="Created At" value={wallet.createdAt} />
+        <DataRow label="Saldo" value={formatCurrencyFromCents(wallet.balance)} />
+        <DataRow label="Criada em" value={wallet.createdAt} />
       </Card>
 
       <Card title="Rodada Atual">

@@ -1,4 +1,3 @@
-import { authService } from "@/services/auth/auth.service";
 import { io, type Socket } from "socket.io-client";
 
 export interface WebSocketLifecyclePayload {
@@ -47,16 +46,12 @@ class WebSocketService {
   private async establishConnection(url: string, generation: number): Promise<void> {
     this.teardownSocket();
 
-    const token = await authService.getAccessToken();
-
     if (generation !== this.connectGeneration) {
       return;
     }
 
     const socket = io(url, {
-      auth: {
-        token: token ?? "",
-      },
+      withCredentials: true,
       reconnection: false,
     });
 

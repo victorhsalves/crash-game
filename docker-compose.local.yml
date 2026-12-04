@@ -1,10 +1,5 @@
 # Host 3000 is already taken by another local Vite server.
-# The shared Keycloak realm already allows http://localhost:5173 for this client.
 services:
   frontend:
-    build:
-      args:
-        VITE_OIDC_REDIRECT_URI: http://localhost:5173/auth/callback
-        VITE_OIDC_POST_LOGOUT_REDIRECT_URI: http://localhost:5173/
     ports: !override
       - "5173:3000"

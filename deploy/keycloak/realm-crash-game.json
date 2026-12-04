@@ -1,67 +1,112 @@
 {
   "realm": "crash-game",
   "enabled": true,
-  "sslRequired": "external",
-  "registrationAllowed": true,
+  "displayName": "Crash Game",
+  "registrationAllowed": false,
+  "registrationEmailAsUsername": false,
+  "verifyEmail": true,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
-  "accessTokenLifespan": 3600,
-  "attributes": {
-    "frontendUrl": "https://crash.nextstage.tech/kc"
-  },
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "rememberMe": false,
+  "sslRequired": "external",
+  "passwordPolicy": "length(8) and maxLength(128) and upperCase(1) and lowerCase(1) and digits(1) and notUsername and notEmail",
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 43200,
+  "quickLoginCheckMilliSeconds": 1000,
+  "minimumQuickLoginWaitSeconds": 60,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "revokeRefreshToken": false,
+  "eventsEnabled": true,
+  "eventsExpiration": 2592000,
+  "enabledEventTypes": [
+    "LOGIN",
+    "LOGIN_ERROR",
+    "LOGOUT",
+    "LOGOUT_ERROR",
+    "UPDATE_PASSWORD",
+    "UPDATE_PASSWORD_ERROR",
+    "REFRESH_TOKEN_ERROR"
+  ],
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": false,
   "clients": [
     {
-      "clientId": "crash-game-client",
+      "clientId": "crash-game-frontend",
       "name": "Crash Game Frontend",
       "enabled": true,
-      "publicClient": true,
-      "standardFlowEnabled": true,
-      "directAccessGrantsEnabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${KC_FRONTEND_CLIENT_SECRET}",
       "protocol": "openid-connect",
-      "redirectUris": [
-        "https://crash.nextstage.tech/*",
-        "http://localhost:3000/*",
-        "http://localhost:5173/*"
-      ],
-      "webOrigins": [
-        "https://crash.nextstage.tech",
-        "http://localhost:3000",
-        "http://localhost:5173"
-      ],
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": false,
+      "fullScopeAllowed": false,
+      "redirectUris": [],
+      "webOrigins": [],
       "attributes": {
-        "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "https://crash.nextstage.tech/*##http://localhost:3000/*##http://localhost:5173/*"
+        "use.refresh.tokens": "true",
+        "backchannel.logout.session.required": "true"
       },
       "protocolMappers": [
         {
-          "name": "audience-crash-game-client",
+          "name": "audience-crash-game-frontend",
           "protocol": "openid-connect",
           "protocolMapper": "oidc-audience-mapper",
           "consentRequired": false,
           "config": {
-            "included.client.audience": "crash-game-client",
-            "access.token.claim": "true",
-            "id.token.claim": "false"
+            "included.client.audience": "crash-game-frontend",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
           }
         }
       ]
+    },
+    {
+      "clientId": "crash-game-admin-api",
+      "name": "Crash Game Admin API (service account)",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${KC_ADMIN_API_CLIENT_SECRET}",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "redirectUris": [],
+      "webOrigins": []
     }
   ],
   "users": [
     {
-      "username": "player",
-      "email": "player@crash-game.dev",
-      "firstName": "Test",
-      "lastName": "Player",
+      "username": "service-account-crash-game-admin-api",
       "enabled": true,
-      "emailVerified": true,
-      "credentials": [
-        {
-          "type": "password",
-          "value": "player123",
-          "temporary": false
-        }
-      ]
+      "serviceAccountClientId": "crash-game-admin-api",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-users"
+        ]
+      }
     }
-  ]
+  ],
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "pt-BR",
+    "en"
+  ],
+  "defaultLocale": "pt-BR"
 }

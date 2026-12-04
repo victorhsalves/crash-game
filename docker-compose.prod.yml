@@ -102,9 +102,24 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/games
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
       RABBITMQ_EXCHANGE: crash.events
-      KEYCLOAK_ISSUER: ${PUBLIC_URL}/kc/realms/crash-game
+      NODE_ENV: production
+      APP_URL: ${PUBLIC_URL}
+      AUTH_SECRET: ${AUTH_SECRET}
+      KEYCLOAK_ISSUER: http://keycloak:8080/realms/crash-game
       KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/crash-game/protocol/openid-connect/certs
-      KEYCLOAK_AUDIENCE: crash-game-client
+      KEYCLOAK_AUDIENCE: crash-game-frontend
+      KEYCLOAK_CLIENT_ID: crash-game-frontend
+      KEYCLOAK_CLIENT_SECRET: ${KC_FRONTEND_CLIENT_SECRET}
+      KEYCLOAK_ADMIN_CLIENT_ID: crash-game-admin-api
+      KEYCLOAK_ADMIN_CLIENT_SECRET: ${KC_ADMIN_API_CLIENT_SECRET}
+      MAIL_TRANSPORT: smtp
+      MAIL_HOST: ${MAIL_HOST}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USER: ${MAIL_USER}
+      MAIL_PASSWORD: ${MAIL_PASSWORD}
+      MAIL_FROM: ${MAIL_FROM}
+      MAIL_SECURE: ${MAIL_SECURE:-false}
+      MAIL_REQUIRE_TLS: ${MAIL_REQUIRE_TLS:-true}
     ports:
       - "127.0.0.1:${GAMES_PORT}:4001"
     depends_on:
@@ -134,9 +149,14 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/wallets
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
       RABBITMQ_EXCHANGE: crash.events
-      KEYCLOAK_ISSUER: ${PUBLIC_URL}/kc/realms/crash-game
+      NODE_ENV: production
+      APP_URL: ${PUBLIC_URL}
+      AUTH_SECRET: ${AUTH_SECRET}
+      KEYCLOAK_ISSUER: http://keycloak:8080/realms/crash-game
       KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/crash-game/protocol/openid-connect/certs
-      KEYCLOAK_AUDIENCE: crash-game-client
+      KEYCLOAK_AUDIENCE: crash-game-frontend
+      KEYCLOAK_CLIENT_ID: crash-game-frontend
+      KEYCLOAK_CLIENT_SECRET: ${KC_FRONTEND_CLIENT_SECRET}
       INITIAL_WALLET_BALANCE_CENTS: "2000"
       ENABLE_INTERNAL_TEST_ROUTES: "true"
     depends_on:

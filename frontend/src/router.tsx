@@ -6,13 +6,31 @@ import {
   redirect,
 } from "@tanstack/react-router";
 import { AppShell } from "@/components/layout/app-shell";
-import { AuthCallbackPage } from "@/pages/auth/auth-callback-page";
+import { ForgotPasswordPage } from "@/pages/auth/forgot-password-page";
+import { LoginPage } from "@/pages/auth/login-page";
+import { RegisterPage } from "@/pages/auth/register-page";
+import { ResetPasswordPage } from "@/pages/auth/reset-password-page";
+import { VerifyEmailPage } from "@/pages/auth/verify-email-page";
 import { CrashGamePage } from "@/pages/crash-game/crash-game-page";
 import { DashboardPage } from "@/pages/dashboard/dashboard-page";
 import { WebSocketTestPage } from "@/pages/dev/websocket-test-page";
 import { HomePage } from "@/pages/home/home-page";
-import { useAuthStore } from "@/stores/auth.store";
 import { emptyHomeSearch } from "@/router/search";
+import { useAuthStore } from "@/stores/auth.store";
+
+function redirectIfAuthenticated() {
+  const { isAuthenticated, isInitialized } = useAuthStore.getState();
+  if (isInitialized && isAuthenticated) {
+    throw redirect({ to: "/dashboard" });
+  }
+}
+
+function requireAuthenticated() {
+  const { isAuthenticated, isInitialized } = useAuthStore.getState();
+  if (isInitialized && !isAuthenticated) {
+    throw redirect({ to: "/login", search: { session_expired: undefined } });
+  }
+}
 
 const rootRoute = createRootRoute({
   component: () => (
@@ -30,64 +48,86 @@ const indexRoute = createRoute({
     session_expired:
       typeof search.session_expired === "string" ? search.session_expired : undefined,
   }),
-  beforeLoad: () => {
-    const { isAuthenticated, isInitialized } = useAuthStore.getState();
-
-    if (isInitialized && isAuthenticated) {
-      throw redirect({ to: "/dashboard" });
-    }
-  },
+  beforeLoad: redirectIfAuthenticated,
   component: HomePage,
 });
 
-const authCallbackRoute = createRoute({
+const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/auth/callback",
-  validateSearch: (search: Record<string, unknown>) => ({
-    code: typeof search.code === "string" ? search.code : undefined,
-    state: typeof search.state === "string" ? search.state : undefined,
-    error: typeof search.error === "string" ? search.error : undefined,
-    error_description:
-      typeof search.error_description === "string" ? search.error_description : undefined,
+  path: "/login",
+  validateSearch: (search: Record<string, unknown>): { session_expired?: string } => ({
+    session_expired:
+      typeof search.session_expired === "string" ? search.session_expired : undefined,
   }),
-  component: AuthCallbackPage,
+  beforeLoad: redirectIfAuthenticated,
+  component: LoginPage,
+});
+
+const registerRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/register",
+  beforeLoad: redirectIfAuthenticated,
+  component: RegisterPage,
+});
+
+const verifyEmailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/verify-email",
+  validateSearch: (search: Record<string, unknown>) => ({
+    token: typeof search.token === "string" ? search.token : undefined,
+  }),
+  component: VerifyEmailPage,
+});
+
+const forgotPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/forgot-password",
+  beforeLoad: redirectIfAuthenticated,
+  component: ForgotPasswordPage,
+});
+
+const resetPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/reset-password",
+  validateSearch: (search: Record<string, unknown>) => ({
+    token: typeof search.token === "string" ? search.token : undefined,
+  }),
+  component: ResetPasswordPage,
 });
 
 const dashboardRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/dashboard",
-  beforeLoad: () => {
-    const { isAuthenticated, isInitialized } = useAuthStore.getState();
-
-    if (isInitialized && !isAuthenticated) {
-      throw redirect({ to: "/", search: emptyHomeSearch });
-    }
-  },
+  beforeLoad: requireAuthenticated,
   component: DashboardPage,
 });
 
 const websocketTestRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/dev/websocket",
+  beforeLoad: () => {
+    const { isAuthenticated, isInitialized } = useAuthStore.getState();
+    if (isInitialized && !isAuthenticated) {
+      throw redirect({ to: "/", search: emptyHomeSearch });
+    }
+  },
   component: WebSocketTestPage,
 });
 
 const crashGameRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/crash-game",
-  beforeLoad: () => {
-    const { isAuthenticated, isInitialized } = useAuthStore.getState();
-
-    if (isInitialized && !isAuthenticated) {
-      throw redirect({ to: "/", search: emptyHomeSearch });
-    }
-  },
+  beforeLoad: requireAuthenticated,
   component: CrashGamePage,
 });
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
-  authCallbackRoute,
+  loginRoute,
+  registerRoute,
+  verifyEmailRoute,
+  forgotPasswordRoute,
+  resetPasswordRoute,
   dashboardRoute,
   websocketTestRoute,
   crashGameRoute,

@@ -27,6 +27,10 @@ jobs:
         working-directory: packages/provably-fair
         run: bun test tests
 
+      - name: Unit tests - auth
+        working-directory: packages/auth
+        run: bun test tests
+
       - name: Unit tests - telemetry
         working-directory: packages/telemetry
         run: bun test tests

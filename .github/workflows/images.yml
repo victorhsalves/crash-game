@@ -72,11 +72,6 @@ jobs:
         env:
           VITE_API_BASE_URL: ${{ env.PUBLIC_URL }}
           VITE_WS_URL: ${{ env.PUBLIC_URL }}
-          VITE_OIDC_AUTHORITY: ${{ env.PUBLIC_URL }}/kc/realms/crash-game
-          VITE_OIDC_CLIENT_ID: crash-game-client
-          VITE_OIDC_REDIRECT_URI: ${{ env.PUBLIC_URL }}/auth/callback
-          VITE_OIDC_POST_LOGOUT_REDIRECT_URI: ${{ env.PUBLIC_URL }}/
-          VITE_OIDC_SCOPES: openid profile email
         run: bun run build
 
       - uses: actions/upload-artifact@v4
