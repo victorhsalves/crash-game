@@ -11,7 +11,7 @@ RUN bun install
 WORKDIR /app/frontend
 
 ARG VITE_API_BASE_URL=http://localhost:8000
-ARG VITE_OIDC_AUTHORITY=http://localhost:8080/realms/crash-game
+ARG VITE_OIDC_AUTHORITY=https://crash.nextstage.tech/kc/realms/crash-game
 ARG VITE_OIDC_CLIENT_ID=crash-game-client
 ARG VITE_OIDC_REDIRECT_URI=http://localhost:3000/auth/callback
 ARG VITE_OIDC_POST_LOGOUT_REDIRECT_URI=http://localhost:3000/

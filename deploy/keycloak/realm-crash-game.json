@@ -19,14 +19,18 @@
       "directAccessGrantsEnabled": true,
       "protocol": "openid-connect",
       "redirectUris": [
-        "https://crash.nextstage.tech/*"
+        "https://crash.nextstage.tech/*",
+        "http://localhost:3000/*",
+        "http://localhost:5173/*"
       ],
       "webOrigins": [
-        "https://crash.nextstage.tech"
+        "https://crash.nextstage.tech",
+        "http://localhost:3000",
+        "http://localhost:5173"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "https://crash.nextstage.tech/*"
+        "post.logout.redirect.uris": "https://crash.nextstage.tech/*##http://localhost:3000/*##http://localhost:5173/*"
       },
       "protocolMappers": [
         {

@@ -1,5 +1,5 @@
 # Host 3000 is already taken by another local Vite server.
-# Keycloak already allows http://localhost:5173 for this client.
+# The shared Keycloak realm already allows http://localhost:5173 for this client.
 services:
   frontend:
     build:

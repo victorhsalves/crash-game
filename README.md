@@ -28,7 +28,7 @@ O projeto é um **Crash Game** multiplayer: jogadores apostam antes da rodada, a
 | Games Swagger | http://localhost:4001/docs ou http://localhost:8000/games/docs |
 | Wallets Swagger | http://localhost:4002/docs ou http://localhost:8000/wallets/docs |
 | Games WebSocket | http://localhost:4001 (direto, não roteado pelo Kong) |
-| Keycloak | http://localhost:8080 |
+| Keycloak (universal, compartilhado) | https://crash.nextstage.tech/kc/realms/crash-game |
 | RabbitMQ Management | http://localhost:15672 (`admin` / `admin`) |
 
 ### Fluxo de comunicação
@@ -53,7 +53,8 @@ flowchart LR
 
 - [Bun](https://bun.sh) >= 1.x
 - Docker e Docker Compose
-- Portas livres: `3000`, `4001`, `4002`, `5432`, `5672`, `8000`, `8080`, `15672`
+- Portas livres: `3000`, `4001`, `4002`, `5432`, `5672`, `8000`, `15672`
+- Acesso à internet: a autenticação usa o Keycloak universal da VPS
 
 ---
 
@@ -83,7 +84,7 @@ Após subir, acesse http://localhost:3000, faça login com o usuário de teste e
 
 Para iterar com hot reload sem rebuild de imagens Docker:
 
-1. Suba a stack (ou apenas infra: postgres, rabbitmq, keycloak, kong).
+1. Suba a stack (ou apenas infra: postgres, rabbitmq, kong).
 2. Garanta os arquivos `.env`:
    ```bash
    bun run env:ensure
@@ -119,7 +120,7 @@ Templates completos: `services/games/.env.example`, `services/wallets/.env.examp
 
 ## Usuário de teste e saldo
 
-O realm Keycloak `crash-game` é importado automaticamente no `docker:up`.
+O projeto não sobe Keycloak próprio. O realm `crash-game` fica no Keycloak universal da VPS, usado tanto em produção quanto no ambiente local (o cliente aceita `http://localhost:3000` e `http://localhost:5173`).
 
 | Campo | Valor |
 |-------|-------|
@@ -127,8 +128,6 @@ O realm Keycloak `crash-game` é importado automaticamente no `docker:up`.
 | Password | `player123` |
 | Realm | `crash-game` |
 | Client ID | `crash-game-client` |
-| Keycloak Admin | `admin` / `admin` |
-
 ### Saldo inicial
 
 Ao criar a carteira (automático no primeiro login ou via `POST /wallets`), o jogador recebe **R$ 20,00** (`INITIAL_WALLET_BALANCE_CENTS=2000`). A operação gera uma transação auditável com `referenceId: "initial-balance"`.
@@ -183,7 +182,6 @@ fullstack-challenge/
 │   └── ensure-env.ts       # Cria .env a partir de .env.example
 ├── docker/
 │   ├── kong/kong.yml
-│   ├── keycloak/realm-export.json
 │   └── postgres/init-databases.sh
 ├── docker-compose.yml
 ├── CHALLENGE.md            # Especificação original do desafio
