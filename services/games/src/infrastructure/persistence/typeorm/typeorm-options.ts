@@ -2,7 +2,7 @@ import type { DataSourceOptions } from "typeorm";
 import { BetOrmEntity } from "./entities/bet.orm-entity";
 import { FairnessStateOrmEntity } from "./entities/fairness-state.orm-entity";
 import { GameRoundOrmEntity } from "./entities/game-round.orm-entity";
-import { IdentityTokenOrmEntity } from "../../../../modules/identity/infrastructure/persistence/identity-token.orm-entity";
+import { IdentityTokenOrmEntity } from "../../../modules/identity/infrastructure/persistence/identity-token.orm-entity";
 import { InitialGamesSchema1750000000000 } from "./migrations/1750000000000-InitialGamesSchema";
 import { AddGameRoundTimestamps1750000000001 } from "./migrations/1750000000001-AddGameRoundTimestamps";
 import { AddBetSocketId1750000000002 } from "./migrations/1750000000002-AddBetSocketId";
