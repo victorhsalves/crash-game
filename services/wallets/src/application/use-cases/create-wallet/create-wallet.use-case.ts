@@ -1,4 +1,5 @@
 import { Money } from "@crash/money";
+import { TELEMETRY, type Telemetry } from "@crash/telemetry";
 import { Inject, Injectable } from "@nestjs/common";
 import { WalletTransaction } from "../../../domain/entities/wallet-transaction.entity";
 import { Wallet } from "../../../domain/entities/wallet.entity";
@@ -17,9 +18,17 @@ export class CreateWalletUseCase {
   public constructor(
     @Inject(UNIT_OF_WORK)
     private readonly unitOfWork: UnitOfWork,
+    @Inject(TELEMETRY)
+    private readonly telemetry: Telemetry,
   ) {}
 
-  public execute(input: CreateWalletInput): Promise<Wallet> {
+  public async execute(input: CreateWalletInput): Promise<Wallet> {
+    const wallet = await this.create(input);
+    this.telemetry.businessEvent("wallets.created", "success");
+    return wallet;
+  }
+
+  private create(input: CreateWalletInput): Promise<Wallet> {
     return this.unitOfWork.run(async ({ wallets, walletTransactions }) => {
       const existingWallet = await wallets.findByPlayerId(input.playerId);
 

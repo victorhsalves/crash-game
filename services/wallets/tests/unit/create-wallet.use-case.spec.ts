@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { Money } from "@crash/money";
+import type { BusinessOutcome, Telemetry } from "@crash/telemetry";
 import { Wallet } from "../../src/domain/entities/wallet.entity";
 import type { WalletTransaction } from "../../src/domain/entities/wallet-transaction.entity";
 import type { WalletTransactionRepository } from "../../src/domain/repositories/wallet-transaction.repository";
@@ -46,6 +47,14 @@ class InMemoryWalletTransactionRepository implements WalletTransactionRepository
   }
 }
 
+class InMemoryTelemetry implements Telemetry {
+  public readonly events: Array<{ event: string; outcome: BusinessOutcome }> = [];
+
+  public businessEvent(event: string, outcome: BusinessOutcome): void {
+    this.events.push({ event, outcome });
+  }
+}
+
 function createUnitOfWork(
   wallets: InMemoryWalletRepository,
   walletTransactions: InMemoryWalletTransactionRepository,
@@ -73,7 +82,7 @@ describe("CreateWalletUseCase", () => {
   it("creates wallet with initial balance when configured", async () => {
     const wallets = new InMemoryWalletRepository();
     const walletTransactions = new InMemoryWalletTransactionRepository();
-    const useCase = new CreateWalletUseCase(createUnitOfWork(wallets, walletTransactions));
+    const useCase = new CreateWalletUseCase(createUnitOfWork(wallets, walletTransactions), new InMemoryTelemetry());
 
     const wallet = await useCase.execute({ playerId: "player-1" });
 
@@ -84,12 +93,25 @@ describe("CreateWalletUseCase", () => {
     expect(walletTransactions.saved[0]?.referenceId).toBe(INITIAL_BALANCE_REFERENCE_ID);
   });
 
+  it("records wallets.created only when the wallet is created", async () => {
+    const telemetry = new InMemoryTelemetry();
+    const useCase = new CreateWalletUseCase(
+      createUnitOfWork(new InMemoryWalletRepository(), new InMemoryWalletTransactionRepository()),
+      telemetry,
+    );
+
+    await useCase.execute({ playerId: "player-1" });
+    await expect(useCase.execute({ playerId: "player-1" })).rejects.toThrow(WalletAlreadyExistsError);
+
+    expect(telemetry.events).toEqual([{ event: "wallets.created", outcome: "success" }]);
+  });
+
   it("creates wallet with zero balance when initial balance is disabled", async () => {
     process.env.INITIAL_WALLET_BALANCE_CENTS = "0";
 
     const wallets = new InMemoryWalletRepository();
     const walletTransactions = new InMemoryWalletTransactionRepository();
-    const useCase = new CreateWalletUseCase(createUnitOfWork(wallets, walletTransactions));
+    const useCase = new CreateWalletUseCase(createUnitOfWork(wallets, walletTransactions), new InMemoryTelemetry());
 
     const wallet = await useCase.execute({ playerId: "player-1" });
 
@@ -100,7 +122,7 @@ describe("CreateWalletUseCase", () => {
   it("throws WalletAlreadyExistsError when wallet already exists for player", async () => {
     const wallets = new InMemoryWalletRepository();
     const walletTransactions = new InMemoryWalletTransactionRepository();
-    const useCase = new CreateWalletUseCase(createUnitOfWork(wallets, walletTransactions));
+    const useCase = new CreateWalletUseCase(createUnitOfWork(wallets, walletTransactions), new InMemoryTelemetry());
 
     await useCase.execute({ playerId: "player-1" });
 

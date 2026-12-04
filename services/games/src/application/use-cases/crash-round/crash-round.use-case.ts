@@ -1,3 +1,4 @@
+import { TELEMETRY, type Telemetry } from "@crash/telemetry";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { GameRoundRepository } from "../../../domain/repositories/game-round.repository";
 import { RoundWebSocketNotifier } from "../../../infrastructure/websocket/round-websocket.notifier";
@@ -18,6 +19,8 @@ export class CrashRoundUseCase {
     private readonly ensureNextRoundWaitingUseCase: EnsureNextRoundWaitingUseCase,
     private readonly roundWebSocketNotifier: RoundWebSocketNotifier,
     private readonly settleRoundBetsUseCase: SettleRoundBetsUseCase,
+    @Inject(TELEMETRY)
+    private readonly telemetry: Telemetry,
   ) {}
 
   public async execute(input: CrashRoundInput): Promise<CrashRoundResult> {
@@ -29,10 +32,13 @@ export class CrashRoundUseCase {
 
     round.crash();
     await this.gameRoundRepository.save(round);
+    this.telemetry.businessEvent("rounds.crashed", "success");
 
     try {
       await this.settleRoundBetsUseCase.execute({ roundId: round.id });
+      this.telemetry.businessEvent("rounds.settled", "success");
     } catch (error) {
+      this.telemetry.businessEvent("rounds.settled", "failure");
       this.logger.error(
         `Settlement failed for roundId=${round.id} after crash`,
         error instanceof Error ? error.stack : String(error),

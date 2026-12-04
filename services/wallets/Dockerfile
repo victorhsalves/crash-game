@@ -7,6 +7,7 @@ COPY packages/money ./packages/money
 COPY packages/auth ./packages/auth
 COPY packages/messaging ./packages/messaging
 COPY packages/provably-fair ./packages/provably-fair
+COPY packages/telemetry ./packages/telemetry
 COPY frontend ./frontend
 COPY services/wallets ./services/wallets
 

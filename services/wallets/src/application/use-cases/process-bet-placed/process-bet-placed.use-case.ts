@@ -7,6 +7,7 @@ import {
   WALLET_DEBITED,
   DebitFailureReason,
 } from "@crash/messaging";
+import { TELEMETRY, type Telemetry } from "@crash/telemetry";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { InsufficientBalanceError } from "../../../domain/errors/insufficient-balance.error";
 import { DuplicateTransactionReferenceError } from "../../errors/duplicate-transaction-reference.error";
@@ -24,6 +25,8 @@ export class ProcessBetPlacedUseCase {
     private readonly debitWalletUseCase: DebitWalletUseCase,
     @Inject(EVENT_PUBLISHER)
     private readonly eventPublisher: EventPublisher,
+    @Inject(TELEMETRY)
+    private readonly telemetry: Telemetry,
   ) {}
 
   public async execute(input: ProcessBetPlacedInput): Promise<void> {
@@ -67,6 +70,7 @@ export class ProcessBetPlacedUseCase {
   }
 
   private async publishDebited(betId: string): Promise<void> {
+    this.telemetry.businessEvent("wallets.debited", "success");
     const event = createIntegrationEvent({
       eventType: WALLET_DEBITED,
       aggregateId: betId,
@@ -80,6 +84,7 @@ export class ProcessBetPlacedUseCase {
     betId: string,
     reason: DebitFailureReason,
   ): Promise<void> {
+    this.telemetry.businessEvent("wallets.debited", "failure");
     const event = createIntegrationEvent({
       eventType: WALLET_DEBIT_FAILED,
       aggregateId: betId,

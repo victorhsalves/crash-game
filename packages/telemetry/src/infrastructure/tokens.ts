@@ -1,0 +1,1 @@
+export const TELEMETRY_CONFIG = Symbol("TELEMETRY_CONFIG");

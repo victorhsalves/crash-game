@@ -1,3 +1,4 @@
+import { TELEMETRY, type Telemetry } from "@crash/telemetry";
 import { Inject, Injectable } from "@nestjs/common";
 import { Bet } from "../../../domain/entities/bet.entity";
 import { BetStatus } from "../../../domain/enums/bet-status.enum";
@@ -26,6 +27,8 @@ export class CashoutBetUseCase {
     private readonly crashCurve: CrashCurve,
     @Inject(CLOCK)
     private readonly clock: Clock,
+    @Inject(TELEMETRY)
+    private readonly telemetry: Telemetry,
   ) {}
 
   public async execute(input: CashoutBetInput): Promise<CashoutBetResult> {
@@ -69,7 +72,7 @@ export class CashoutBetUseCase {
     const safeMultiplier = Math.min(calculatedMultiplier, round.crashPoint.value);
     const multiplier = Multiplier.fromValue(safeMultiplier);
 
-    return this.betRepository.runInTransaction(async (scope) => {
+    const result = await this.betRepository.runInTransaction(async (scope) => {
       const lockedBet = await scope.findByIdForUpdate(bet.id);
 
       if (lockedBet === null) {
@@ -85,6 +88,12 @@ export class CashoutBetUseCase {
 
       return this.toResult(lockedBet, false);
     });
+
+    if (!result.alreadyCashedOut) {
+      this.telemetry.businessEvent("bets.cashed_out", "success");
+    }
+
+    return result;
   }
 
   private toResult(bet: Bet, alreadyCashedOut: boolean): CashoutBetResult {

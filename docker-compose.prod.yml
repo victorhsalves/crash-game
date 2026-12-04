@@ -121,8 +121,10 @@ services:
     logging: *default-logging
     restart: unless-stopped
     networks:
-      - default
-      - auth
+      default: {}
+      auth: {}
+      observability:
+        aliases: ["crash-game-games"]
 
   wallets:
     image: ${GHCR_PREFIX}-wallets:${IMAGE_TAG:?IMAGE_TAG is required}
@@ -151,8 +153,10 @@ services:
     logging: *default-logging
     restart: unless-stopped
     networks:
-      - default
-      - auth
+      default: {}
+      auth: {}
+      observability:
+        aliases: ["crash-game-wallets"]
 
 volumes:
   postgres_data:
@@ -161,4 +165,7 @@ volumes:
 networks:
   auth:
     name: auth
+    external: true
+  observability:
+    name: observability
     external: true

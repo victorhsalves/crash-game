@@ -6,6 +6,7 @@ import {
   type EventPublisher,
 } from "@crash/messaging";
 import { Money } from "@crash/money";
+import { TELEMETRY, type Telemetry } from "@crash/telemetry";
 import { Inject, Injectable } from "@nestjs/common";
 import { Bet } from "../../../domain/entities/bet.entity";
 import { RoundStatus } from "../../../domain/enums/round-status.enum";
@@ -27,6 +28,8 @@ export class PlaceBetUseCase {
     private readonly betRepository: BetRepository,
     @Inject(EVENT_PUBLISHER)
     private readonly eventPublisher: EventPublisher,
+    @Inject(TELEMETRY)
+    private readonly telemetry: Telemetry,
   ) {}
 
   public async execute(input: PlaceBetInput): Promise<PlaceBetResult> {
@@ -76,6 +79,7 @@ export class PlaceBetUseCase {
     });
 
     await this.eventPublisher.publish(BET_PLACED, createIntegrationEventEnvelope(event));
+    this.telemetry.businessEvent("bets.placed", "success");
 
     return {
       betId: bet.id,

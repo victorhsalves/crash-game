@@ -8,6 +8,7 @@ COPY packages/auth ./packages/auth
 COPY packages/messaging ./packages/messaging
 COPY packages/websocket ./packages/websocket
 COPY packages/provably-fair ./packages/provably-fair
+COPY packages/telemetry ./packages/telemetry
 COPY frontend ./frontend
 COPY services/games ./services/games
 

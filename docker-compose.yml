@@ -79,6 +79,7 @@ services:
       dockerfile: services/games/Dockerfile
     ports:
       - "4001:4001"
+      - "127.0.0.1:9464:9464"
     env_file:
       - ./services/games/.env
     depends_on:
@@ -102,6 +103,7 @@ services:
       dockerfile: services/wallets/Dockerfile
     ports:
       - "4002:4002"
+      - "127.0.0.1:9466:9464"
     env_file:
       - ./services/wallets/.env
     depends_on:

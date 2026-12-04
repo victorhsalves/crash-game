@@ -3,6 +3,8 @@ import { ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { ExpressAdapter } from "@nestjs/platform-express";
 import { IoAdapter } from "@nestjs/platform-socket.io";
+import { httpMetrics, MetricsService } from "@crash/telemetry";
+import { Logger } from "nestjs-pino";
 import { createServer } from "node:http";
 import express from "express";
 import { AppModule } from "./app.module";
@@ -13,7 +15,11 @@ import { setupSwagger } from "./presentation/swagger/setup-swagger";
 async function bootstrap(): Promise<void> {
   const expressApp = express();
   const adapter = new ExpressAdapter(expressApp);
-  const app = await NestFactory.create(AppModule, adapter);
+  const app = await NestFactory.create(AppModule, adapter, { bufferLogs: true });
+  const logger = app.get(Logger);
+  app.useLogger(logger);
+  app.enableShutdownHooks();
+  app.use(httpMetrics(app.get(MetricsService)));
   const port = Number(process.env.PORT ?? "4001");
 
   const httpServer = createServer(expressApp);
@@ -25,7 +31,7 @@ async function bootstrap(): Promise<void> {
   setupSwagger(app);
 
   await app.listen(port, "0.0.0.0");
-  console.log(`Games service running on port ${port}`);
+  logger.log(`Games service running on port ${port}`);
 }
 
 bootstrap();

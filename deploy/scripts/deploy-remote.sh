@@ -51,24 +51,39 @@ else
   exit 1
 fi
 
-# 2. Pull the new artifacts.
+# 2. Observability network, Prometheus targets and the project dashboard. Without
+# the VPS stack only the network is created. The .tmp names do not match *.yml or
+# *.json, so neither Prometheus nor Grafana ever reads a half-written file.
+OBS_DIR="/root/apps/observability"
+docker network inspect observability >/dev/null 2>&1 || docker network create observability >/dev/null
+if [ -d "$OBS_DIR/targets" ]; then
+  cp "$APP_DIR/observability/targets.yml" "$OBS_DIR/targets/crash-game.yml.tmp"
+  mv "$OBS_DIR/targets/crash-game.yml.tmp" "$OBS_DIR/targets/crash-game.yml"
+fi
+if [ -d "$OBS_DIR/grafana/dashboards" ]; then
+  mkdir -p "$OBS_DIR/grafana/dashboards/crash-game"
+  cp "$APP_DIR/observability/crash-game-overview.json" "$OBS_DIR/grafana/dashboards/crash-game/crash-game-overview.json.tmp"
+  mv "$OBS_DIR/grafana/dashboards/crash-game/crash-game-overview.json.tmp" "$OBS_DIR/grafana/dashboards/crash-game/crash-game-overview.json"
+fi
+
+# 3. Pull the new artifacts.
 echo "$TAG" > .deploy-sha.next
 export IMAGE_TAG="$TAG"
 $COMPOSE pull
 
-# 3. Infrastructure (idempotent) and migrations. Keycloak is the shared VPS
+# 4. Infrastructure (idempotent) and migrations. Keycloak is the shared VPS
 # stack (/root/apps/keycloak), reached through the external "auth" network.
 docker network inspect auth >/dev/null 2>&1 || { echo "network 'auth' not found (shared Keycloak not installed)" >&2; exit 1; }
 $COMPOSE up -d --wait postgres rabbitmq
 $COMPOSE --profile migrate run --rm migrate-games
 $COMPOSE --profile migrate run --rm migrate-wallets
 
-# 4. Swap application containers. Kong is recreated afterwards so it resolves
+# 5. Swap application containers. Kong is recreated afterwards so it resolves
 # the new upstream IPs (it caches them and would answer 502 otherwise).
 $COMPOSE up -d --no-deps games wallets
 $COMPOSE up -d --no-deps --force-recreate kong
 
-# 5. Health gate (90s) through Kong.
+# 6. Health gate (90s) through Kong.
 ok=0
 i=0
 while [ "$i" -lt 45 ]; do
@@ -93,10 +108,10 @@ if [ "$ok" -ne 1 ]; then
   exit 1
 fi
 
-# 6. Remove containers of services no longer declared (the former per-project Keycloak).
+# 7. Remove containers of services no longer declared (the former per-project Keycloak).
 $COMPOSE up -d --no-deps --remove-orphans games wallets
 
-# 7. Frontend release (atomic symlink swap, keep the last 5 releases).
+# 8. Frontend release (atomic symlink swap, keep the last 5 releases).
 if [ -f "$DIST_ARCHIVE" ]; then
   mkdir -p "$WEB_DIR/releases/$SHA"
   tar -xzf "$DIST_ARCHIVE" -C "$WEB_DIR/releases/$SHA"

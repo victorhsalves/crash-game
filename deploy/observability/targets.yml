@@ -1,0 +1,11 @@
+- targets: ["crash-game-games:9464"]
+  labels:
+    app: crash-game
+    service: games
+    env: production
+
+- targets: ["crash-game-wallets:9464"]
+  labels:
+    app: crash-game
+    service: wallets
+    env: production
