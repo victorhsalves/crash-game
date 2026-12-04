@@ -13,7 +13,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: postgres
-      POSTGRES_EXTRA_DATABASES: games,wallets,keycloak
+      POSTGRES_EXTRA_DATABASES: games,wallets
     volumes:
       - postgres_data:/var/lib/postgresql
       - ./postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
@@ -38,32 +38,6 @@ services:
       timeout: 5s
       retries: 10
       start_period: 20s
-    logging: *default-logging
-    restart: unless-stopped
-
-  keycloak:
-    image: quay.io/keycloak/keycloak:26.5.5
-    command: ["start", "--import-realm"]
-    environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_ADMIN_USER}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD}
-      KC_DB: postgres
-      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
-      KC_DB_USERNAME: ${POSTGRES_USER}
-      KC_DB_PASSWORD: ${POSTGRES_PASSWORD}
-      KC_HTTP_ENABLED: "true"
-      KC_HTTP_RELATIVE_PATH: /kc
-      KC_PROXY_HEADERS: xforwarded
-      KC_HOSTNAME: ${PUBLIC_URL}/kc
-      KC_HEALTH_ENABLED: "true"
-      JAVA_OPTS_KC_HEAP: "-Xms256m -Xmx640m"
-    ports:
-      - "127.0.0.1:${KC_PORT}:8080"
-    volumes:
-      - ./keycloak:/opt/keycloak/data/import:ro
-    depends_on:
-      postgres:
-        condition: service_healthy
     logging: *default-logging
     restart: unless-stopped
 
@@ -129,7 +103,7 @@ services:
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
       RABBITMQ_EXCHANGE: crash.events
       KEYCLOAK_ISSUER: ${PUBLIC_URL}/kc/realms/crash-game
-      KEYCLOAK_JWKS_URI: http://keycloak:8080/kc/realms/crash-game/protocol/openid-connect/certs
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/crash-game/protocol/openid-connect/certs
       KEYCLOAK_AUDIENCE: crash-game-client
     ports:
       - "127.0.0.1:${GAMES_PORT}:4001"
@@ -146,6 +120,9 @@ services:
       start_period: 30s
     logging: *default-logging
     restart: unless-stopped
+    networks:
+      - default
+      - auth
 
   wallets:
     image: ${GHCR_PREFIX}-wallets:${IMAGE_TAG:?IMAGE_TAG is required}
@@ -156,7 +133,7 @@ services:
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
       RABBITMQ_EXCHANGE: crash.events
       KEYCLOAK_ISSUER: ${PUBLIC_URL}/kc/realms/crash-game
-      KEYCLOAK_JWKS_URI: http://keycloak:8080/kc/realms/crash-game/protocol/openid-connect/certs
+      KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/crash-game/protocol/openid-connect/certs
       KEYCLOAK_AUDIENCE: crash-game-client
       INITIAL_WALLET_BALANCE_CENTS: "2000"
       ENABLE_INTERNAL_TEST_ROUTES: "true"
@@ -173,7 +150,15 @@ services:
       start_period: 30s
     logging: *default-logging
     restart: unless-stopped
+    networks:
+      - default
+      - auth
 
 volumes:
   postgres_data:
   rabbitmq_data:
+
+networks:
+  auth:
+    name: auth
+    external: true

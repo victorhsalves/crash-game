@@ -62,15 +62,13 @@ jobs:
           SSH="ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
           TARGET="root@${{ secrets.DEPLOY_HOST }}"
           DEST="${{ secrets.DEPLOY_PATH }}"
-          $SSH "$TARGET" "mkdir -p '$DEST/kong' '$DEST/keycloak' '$DEST/postgres' /var/www/crash-game/releases"
+          $SSH "$TARGET" "mkdir -p '$DEST/kong' '$DEST/postgres' /var/www/crash-game/releases"
           scp -i ~/.ssh/id_ed25519 -o UserKnownHostsFile=$HOME/.ssh/known_hosts \
             docker-compose.prod.yml "$TARGET:$DEST/docker-compose.prod.yml"
           scp -i ~/.ssh/id_ed25519 -o UserKnownHostsFile=$HOME/.ssh/known_hosts \
             deploy/nginx/crash-game.conf "$TARGET:$DEST/crash-game.conf"
           scp -i ~/.ssh/id_ed25519 -o UserKnownHostsFile=$HOME/.ssh/known_hosts \
             deploy/kong/kong.prod.yml "$TARGET:$DEST/kong/kong.yml"
-          scp -i ~/.ssh/id_ed25519 -o UserKnownHostsFile=$HOME/.ssh/known_hosts \
-            deploy/keycloak/realm-crash-game.json "$TARGET:$DEST/keycloak/realm-crash-game.json"
           scp -i ~/.ssh/id_ed25519 -o UserKnownHostsFile=$HOME/.ssh/known_hosts \
             docker/postgres/init-databases.sh "$TARGET:$DEST/postgres/init-databases.sh"
           scp -i ~/.ssh/id_ed25519 -o UserKnownHostsFile=$HOME/.ssh/known_hosts \

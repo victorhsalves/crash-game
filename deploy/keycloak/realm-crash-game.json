@@ -6,6 +6,9 @@
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "accessTokenLifespan": 3600,
+  "attributes": {
+    "frontendUrl": "https://crash.nextstage.tech/kc"
+  },
   "clients": [
     {
       "clientId": "crash-game-client",

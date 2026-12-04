@@ -56,9 +56,10 @@ echo "$TAG" > .deploy-sha.next
 export IMAGE_TAG="$TAG"
 $COMPOSE pull
 
-# 3. Infrastructure (idempotent) and migrations.
+# 3. Infrastructure (idempotent) and migrations. Keycloak is the shared VPS
+# stack (/root/apps/keycloak), reached through the external "auth" network.
+docker network inspect auth >/dev/null 2>&1 || { echo "network 'auth' not found (shared Keycloak not installed)" >&2; exit 1; }
 $COMPOSE up -d --wait postgres rabbitmq
-$COMPOSE up -d keycloak
 $COMPOSE --profile migrate run --rm migrate-games
 $COMPOSE --profile migrate run --rm migrate-wallets
 
@@ -92,22 +93,8 @@ if [ "$ok" -ne 1 ]; then
   exit 1
 fi
 
-# 6. Keycloak readiness (first boot imports the realm; allow up to 4 minutes).
-kc=0
-i=0
-while [ "$i" -lt 80 ]; do
-  if curl -fsS "http://127.0.0.1:${KC_PORT}/kc/realms/crash-game" >/dev/null 2>&1; then
-    kc=1
-    break
-  fi
-  i=$((i + 1))
-  sleep 3
-done
-if [ "$kc" -ne 1 ]; then
-  echo "keycloak did not become ready" >&2
-  $COMPOSE logs --tail 80 keycloak >&2 || true
-  exit 1
-fi
+# 6. Remove containers of services no longer declared (the former per-project Keycloak).
+$COMPOSE up -d --no-deps --remove-orphans games wallets
 
 # 7. Frontend release (atomic symlink swap, keep the last 5 releases).
 if [ -f "$DIST_ARCHIVE" ]; then
